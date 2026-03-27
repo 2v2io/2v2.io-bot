@@ -1,0 +1,111 @@
+Create a Discord bot using Node.js and discord.js v14.
+
+Requirements:
+- Use prefix "!" and also slash commands for every command
+- All responses must use embeds (no plain text)
+- Do NOT use any emojis anywhere
+- Use a database (better-sqlite3 preferred) to store users, PR, events, queues, blacklist, logs
+- Use clean and organized structure (commands, events, handlers folders)
+- Use environment variables for the bot token
+
+GLOBAL RULES:
+- Users MUST be registered to:
+  - view PR
+  - use /rank
+  - use /lb
+  - use /stats
+  - join queues
+  - view or join scrims/events
+- If not registered, send an embed saying they must register first
+
+- The following commands are ADMIN ONLY:
+  /pradd
+  /prremove
+  /addevent
+  /removeevents
+  /blacklist
+  /logs
+  /queue
+  /queuestart
+
+COMMANDS:
+
+1. /register (gameName) (region) (country)
+- Sets user's nickname to: gameName [0]
+- Store PR = 0
+- Save region and country
+
+2. /pradd (user) (amount) [ADMIN]
+- Adds PR to user
+- Updates nickname: gameName [PR]
+
+3. /prremove (user) (amount) [ADMIN]
+- Removes PR from user
+- Updates nickname
+
+4. /addeventbasic (name) (numberOfParticipants) (image) (rules) [ADMIN]
+- Stores event with all data
+- Sends embed showing event info
+
+5. /addeventadvanced (name) (image) (players) (teamSize) (date) [ADMIN]
+- Stores advanced event with more details
+
+6. /events
+- Shows all events in embed list
+
+7. /removeevents [ADMIN]
+- Clears all events
+
+8. /blacklist (user) (role) [ADMIN]
+- Adds user to blacklist
+- Optionally assigns role
+- Blacklisted users cannot register or join queues/events
+
+9. /logs (channel) [ADMIN]
+- Sets a log channel
+- Log all important actions (register, PR changes, events, queues)
+
+10. /lb
+- Shows leaderboard sorted by PR (registered users only)
+
+11. /rank (user)
+- Shows user's rank and PR (must be registered)
+
+12. /stats (user)
+- Shows region, country, PR, and event participation (must be registered)
+
+QUEUE SYSTEM:
+
+13. /queue (name) (amountOfPlayers) (playersPerTeam) (role) (image optional) [ADMIN]
+- Creates a queue (scrim)
+- Stores queue info
+- Sends embed with queue details
+- Users can join queue (must be registered and not blacklisted)
+
+14. /queuestart (queueName) [ADMIN]
+- Shows list of queues that are not started
+- Starts selected queue
+- Assigns teams based on players per team
+- Sends embed with teams
+
+ADDITIONAL LOGIC:
+- Prevent unregistered users from:
+  - viewing PR
+  - joining queues
+  - using rank/stats/lb
+- Proper error handling for:
+  - missing arguments
+  - invalid users
+  - insufficient permissions
+- Use embeds with:
+  - title
+  - description
+  - fields
+  - consistent clean design
+
+OUTPUT:
+- Full working code
+- package.json
+- folder structure (commands, events, handlers)
+- database setup
+- instructions on how to run the bot
