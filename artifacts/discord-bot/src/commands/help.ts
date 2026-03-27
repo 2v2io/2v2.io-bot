@@ -51,8 +51,9 @@ function buildEmbed(): EmbedBuilder {
       {
         name: 'Moderation (Admin)',
         value: [
-          '`/blacklist @user [@role]` — Blacklist a user',
+          '`/blacklist @user [@role]` — Blacklist a user (optionally assign them a role)',
           '`/logs #channel` — Set the log channel',
+          '`/registeredroles [@role]` — Set the role required to join any scrim (leave blank to remove)',
         ].join('\n'),
       }
     );

@@ -32,7 +32,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   );
   const queueId = result!.id;
 
-  const embed = buildQueueEmbed(name, players, perTeam, roleId, image, 0);
+  const embed = buildQueueEmbed(name, players, perTeam, roleId, image, []);
   const row = buildJoinRow(queueId, 0, players);
 
   const reply = await interaction.reply({ embeds: [embed], components: [row], fetchReply: true });
@@ -60,7 +60,7 @@ export async function executePrefix(message: Message, args: string[]): Promise<v
   );
   const queueId = result!.id;
 
-  const embed = buildQueueEmbed(name, players, perTeam, roleId, imageArg, 0);
+  const embed = buildQueueEmbed(name, players, perTeam, roleId, imageArg, []);
   const row = buildJoinRow(queueId, 0, players);
 
   const sent = await message.channel.send({ embeds: [embed], components: [row] });
@@ -69,20 +69,30 @@ export async function executePrefix(message: Message, args: string[]): Promise<v
     .setDescription(`Queue **${name}** was created (${players} players, ${perTeam} per team)`));
 }
 
-function buildQueueEmbed(name: string, players: number, perTeam: number, roleId: string | null, image: string | null, joined: number): EmbedBuilder {
-  const embed = new EmbedBuilder().setColor(EMBED_COLOR).setTitle(`Queue: ${name}`)
+export function buildQueueEmbed(
+  name: string, players: number, perTeam: number,
+  roleId: string | null, image: string | null, members: string[]
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(EMBED_COLOR)
+    .setTitle(`Queue: ${name}`)
     .setDescription('Click the button below to join this queue.')
     .addFields(
       { name: 'Max Players', value: `${players}`, inline: true },
       { name: 'Players Per Team', value: `${perTeam}`, inline: true },
       { name: 'Required Role', value: roleId ? `<@&${roleId}>` : 'None', inline: true },
-      { name: 'Players Joined', value: `${joined}/${players}`, inline: true }
+      { name: 'Players Joined', value: `${members.length}/${players}`, inline: true },
+      {
+        name: 'Signed Up Players',
+        value: members.length > 0 ? members.map(id => `<@${id}>`).join('\n') : 'No players yet.',
+        inline: false
+      }
     );
   if (image) embed.setImage(image);
   return embed;
 }
 
-function buildJoinRow(queueId: number, joined: number, max: number): ActionRowBuilder<ButtonBuilder> {
+export function buildJoinRow(queueId: number, joined: number, max: number): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`join_queue_${queueId}`)

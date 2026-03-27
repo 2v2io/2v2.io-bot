@@ -1,16 +1,20 @@
 import {
   Events, ChatInputCommandInteraction, ButtonInteraction,
-  StringSelectMenuInteraction, EmbedBuilder, ActionRowBuilder,
-  ButtonBuilder, ButtonStyle, TextChannel
+  StringSelectMenuInteraction, EmbedBuilder, TextChannel
 } from 'discord.js';
 import type { BotClient } from '../index.js';
-import { queryOne, execute as dbExecute, queryAll } from '../database.js';
+import { queryOne, execute as dbExecute } from '../database.js';
 import { getUser, isBlacklisted, errorEmbed, notRegisteredEmbed, sendLog, EMBED_COLOR, QueueRow } from '../utils.js';
+import { buildQueueEmbed, buildJoinRow } from '../commands/queue.js';
 
 export const name = Events.InteractionCreate;
 export const once = false;
 
-export async function execute(client: BotClient, interaction: ChatInputCommandInteraction | ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
+export async function execute(
+  client: BotClient,
+  interaction: ChatInputCommandInteraction | ButtonInteraction | StringSelectMenuInteraction
+): Promise<void> {
+
   if (interaction.isChatInputCommand()) {
     const command = client.commands.get(interaction.commandName);
     if (!command) return;
@@ -29,8 +33,8 @@ export async function execute(client: BotClient, interaction: ChatInputCommandIn
   }
 
   if (interaction.isButton()) {
-    const { customId, guildId, user } = interaction;
-    if (!guildId) return;
+    const { customId, guildId, user, guild } = interaction;
+    if (!guildId || !guild) return;
 
     if (customId.startsWith('join_queue_')) {
       const queueId = parseInt(customId.replace('join_queue_', ''));
@@ -39,13 +43,47 @@ export async function execute(client: BotClient, interaction: ChatInputCommandIn
       if (!queue) return void await interaction.reply({ embeds: [errorEmbed('Queue not found.')], ephemeral: true });
       if (queue.started) return void await interaction.reply({ embeds: [errorEmbed('This queue has already started.')], ephemeral: true });
 
+      // Registration check
       const userRow = await getUser(guildId, user.id);
       if (!userRow) return void await interaction.reply({ embeds: [notRegisteredEmbed()], ephemeral: true });
-      if (await isBlacklisted(guildId, user.id)) return void await interaction.reply({ embeds: [errorEmbed('You are blacklisted and cannot join queues.')], ephemeral: true });
+
+      // Blacklist check
+      if (await isBlacklisted(guildId, user.id)) {
+        return void await interaction.reply({ embeds: [errorEmbed('You are blacklisted and cannot join queues.')], ephemeral: true });
+      }
+
+      // Global registered role check
+      const settings = await queryOne<{ registered_role_id: string | null }>(
+        'SELECT registered_role_id FROM settings WHERE guild_id=$1', [guildId]
+      );
+      if (settings?.registered_role_id) {
+        const guildMember = await guild.members.fetch(user.id).catch(() => null);
+        if (!guildMember?.roles.cache.has(settings.registered_role_id)) {
+          return void await interaction.reply({
+            embeds: [errorEmbed(`You need the <@&${settings.registered_role_id}> role to join queues.`)],
+            ephemeral: true
+          });
+        }
+      }
+
+      // Per-queue role check
+      if (queue.role_id) {
+        const guildMember = await guild.members.fetch(user.id).catch(() => null);
+        if (!guildMember?.roles.cache.has(queue.role_id)) {
+          return void await interaction.reply({
+            embeds: [errorEmbed(`You need the <@&${queue.role_id}> role to join this queue.`)],
+            ephemeral: true
+          });
+        }
+      }
 
       const members: string[] = JSON.parse(queue.members);
-      if (members.includes(user.id)) return void await interaction.reply({ embeds: [errorEmbed('You have already joined this queue.')], ephemeral: true });
-      if (members.length >= queue.amount_of_players) return void await interaction.reply({ embeds: [errorEmbed('This queue is already full.')], ephemeral: true });
+      if (members.includes(user.id)) {
+        return void await interaction.reply({ embeds: [errorEmbed('You have already joined this queue.')], ephemeral: true });
+      }
+      if (members.length >= queue.amount_of_players) {
+        return void await interaction.reply({ embeds: [errorEmbed('This queue is already full.')], ephemeral: true });
+      }
 
       members.push(user.id);
       await dbExecute('UPDATE queues SET members=$1 WHERE id=$2', [JSON.stringify(members), queueId]);
@@ -59,24 +97,17 @@ export async function execute(client: BotClient, interaction: ChatInputCommandIn
       await sendLog(client, guildId, new EmbedBuilder().setColor(EMBED_COLOR).setTitle('Queue Join')
         .setDescription(`<@${user.id}> joined queue **${queue.name}** (${members.length}/${queue.amount_of_players})`));
 
-      // Update the queue embed
+      // Update the queue embed with the new player list
       if (queue.channel_id && queue.message_id) {
         try {
           const channel = await client.channels.fetch(queue.channel_id) as TextChannel;
           if (channel?.isTextBased()) {
             const msg = await channel.messages.fetch(queue.message_id);
-            const updatedEmbed = EmbedBuilder.from(msg.embeds[0])
-              .setFields(
-                ...msg.embeds[0].fields.filter(f => f.name !== 'Players Joined'),
-                { name: 'Players Joined', value: `${members.length}/${queue.amount_of_players}`, inline: true }
-              );
-            const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-              new ButtonBuilder()
-                .setCustomId(`join_queue_${queueId}`)
-                .setLabel(`Join Queue (${members.length}/${queue.amount_of_players})`)
-                .setStyle(ButtonStyle.Primary)
-                .setDisabled(members.length >= queue.amount_of_players)
+            const updatedEmbed = buildQueueEmbed(
+              queue.name, queue.amount_of_players, queue.players_per_team,
+              queue.role_id, queue.image, members
             );
+            const row = buildJoinRow(queueId, members.length, queue.amount_of_players);
             await msg.edit({ embeds: [updatedEmbed], components: [row] });
           }
         } catch { /* Could not update embed */ }
@@ -95,7 +126,9 @@ export async function execute(client: BotClient, interaction: ChatInputCommandIn
       if (!queue) return void await interaction.reply({ embeds: [errorEmbed('Queue not found.')], ephemeral: true });
 
       const members: string[] = JSON.parse(queue.members);
-      if (members.length === 0) return void await interaction.reply({ embeds: [errorEmbed('No players have joined this queue.')], ephemeral: true });
+      if (members.length === 0) {
+        return void await interaction.reply({ embeds: [errorEmbed('No players have joined this queue.')], ephemeral: true });
+      }
 
       await dbExecute('UPDATE queues SET started=1 WHERE id=$1', [queueId]);
 
@@ -108,7 +141,9 @@ export async function execute(client: BotClient, interaction: ChatInputCommandIn
       const embed = new EmbedBuilder().setColor(EMBED_COLOR).setTitle(`Queue Started: ${queue.name}`)
         .setDescription(`**${members.length}** players split into **${teams.length}** team(s).`);
 
-      teams.forEach((team, i) => embed.addFields({ name: `Team ${i + 1}`, value: team.map(id => `<@${id}>`).join('\n'), inline: true }));
+      teams.forEach((team, i) =>
+        embed.addFields({ name: `Team ${i + 1}`, value: team.map(id => `<@${id}>`).join('\n'), inline: true })
+      );
 
       await interaction.reply({ embeds: [embed] });
       await sendLog(client, guildId, new EmbedBuilder().setColor(EMBED_COLOR).setTitle('Queue Started')

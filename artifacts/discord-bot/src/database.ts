@@ -68,7 +68,9 @@ export async function initDb(): Promise<void> {
 
     CREATE TABLE IF NOT EXISTS settings (
       guild_id TEXT PRIMARY KEY,
-      log_channel_id TEXT
+      log_channel_id TEXT,
+      registered_role_id TEXT
     );
+    ALTER TABLE settings ADD COLUMN IF NOT EXISTS registered_role_id TEXT;
   `);
 }
