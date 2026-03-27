@@ -1,5 +1,5 @@
-import { EmbedBuilder, PermissionFlagsBits, Client, GuildMember, TextChannel } from 'discord.js';
-import { queryOne, queryAll } from './database.js';
+import { EmbedBuilder, PermissionFlagsBits, Client, GuildMember, TextChannel, Guild } from 'discord.js';
+import { queryOne } from './database.js';
 
 export const EMBED_COLOR = 0x2B5EA7;
 export const ERROR_COLOR = 0xED4245;
@@ -26,6 +26,35 @@ export interface QueueRow {
   members: string;
   message_id: string | null;
   channel_id: string | null;
+}
+
+export interface RankTier {
+  name: string;
+  emojiName: string | null;
+}
+
+export function getRankTier(pr: number, serverRank: number): RankTier {
+  if (serverRank <= 5 && pr >= 2500) return { name: 'Grandmaster', emojiName: 'grandmaster' };
+  if (pr >= 3000) return { name: 'Masters II', emojiName: 'masterII' };
+  if (pr >= 2700) return { name: 'Masters I', emojiName: 'masterI' };
+  if (pr >= 2400) return { name: 'Emerald II', emojiName: 'emeraldII' };
+  if (pr >= 2000) return { name: 'Emerald I', emojiName: 'emeraldI' };
+  if (pr >= 1600) return { name: 'Diamond II', emojiName: 'diamondII' };
+  if (pr >= 1200) return { name: 'Diamond I', emojiName: 'diamondI' };
+  if (pr >= 600) return { name: 'Gold', emojiName: 'gold' };
+  if (pr >= 200) return { name: 'Iron', emojiName: 'silverI' };
+  return { name: 'Registered', emojiName: null };
+}
+
+export function getCustomEmoji(guild: Guild, name: string): string {
+  const emoji = guild.emojis.cache.find(e => e.name === name);
+  return emoji ? `<:${emoji.name}:${emoji.id}>` : '';
+}
+
+export function formatTier(guild: Guild | null, tier: RankTier): string {
+  if (!guild || !tier.emojiName) return tier.name;
+  const emoji = getCustomEmoji(guild, tier.emojiName);
+  return emoji ? `${emoji} ${tier.name}` : tier.name;
 }
 
 export async function getUser(guildId: string, userId: string): Promise<UserRow | null> {

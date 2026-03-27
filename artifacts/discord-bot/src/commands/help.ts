@@ -15,6 +15,7 @@ function buildEmbed(): EmbedBuilder {
         name: 'Registration',
         value: [
           '`/register <gameName> <region> <country>` — Register your account',
+          '`/unregister [@user]` — Unregister yourself (or another user if Admin)',
         ].join('\n'),
       },
       {
