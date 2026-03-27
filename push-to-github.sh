@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Replace with your GitHub repository URL
-REPO_URL="https://github.com/YOUR_USERNAME/YOUR_REPO.git"
+REPO_URL="https://github.com/2v2io/2v2.io-bot.git"
 
 git init
 git remote remove origin 2>/dev/null
